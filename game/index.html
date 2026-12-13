@@ -1,0 +1,82 @@
+<!DOCTYPE html><!-- Moonlit Cast II: combo streak + perfect-hook bonus, rebuilt in-window, bite window and tension tuned for fairer reeling --><html><head><meta charset="utf-8"><title>Moonlit Cast — a fishing run</title>
+<style>body{margin:0;background:#081426;color:#eaf2ff;font-family:Georgia,serif;display:flex;flex-direction:column;align-items:center}
+h1{margin:12px 0 2px;font-size:36px;letter-spacing:3px;color:#ffd98a}.sub{color:#9fb8e8;font-style:italic;margin-bottom:8px}
+#hud{display:flex;gap:24px;font-size:18px;margin:6px}#hud b{color:#ffd98a}
+canvas{border:3px solid #ffd98a;border-radius:12px;box-shadow:0 0 44px #1d3a6b;max-width:96vw}
+#msg{font-size:20px;min-height:28px;color:#ffe9b0;margin:8px;text-align:center}
+button{background:#ffd98a;border:0;border-radius:8px;padding:10px 26px;font-size:18px;font-family:Georgia,serif;cursor:pointer}
+.log{color:#bcd2ff;font-size:15px;margin:6px}</style></head><body>
+<h1>🌙 MOONLIT CAST</h1><div class="sub">One dock, one lantern, whatever bites before dawn.</div>
+<div id="hud"><span>🪙 <b id="coins">0</b></span><span>🐟 Caught <b id="caught">0</b></span><span>🌙 Night <b id="clock">100</b>%</span><span>🎣 Rod Lv <b id="rod">1</b></span><span>🔥 Combo <b id="combo">0</b></span><span>🏆 Best <b id="best">—</b></span></div>
+<canvas id="c" width="900" height="520"></canvas>
+<div id="msg">Hold SPACE to charge your cast, release to throw!</div>
+<button id="btn">🎣 CAST</button>
+<div class="log" id="log">Collection: —</div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+const SPECIES=[['Minnow','🐟',5,40],['Perch','🐠',12,25],['Trout','🐡',25,16],['Moon Carp','🌙',60,9],['Golden Koi','✨',150,5],['Ancient Sturgeon','🦈',400,2],['Boot','🥾',1,3]];
+let state='aim',power=0,dir=1,bob={x:0,y:0},biteAt=0,tension=50,progress=0,fish=null,coins=0,caught=0,night=100,rod=1,collection={},combo=0,best=0,perfect=false,ripples=[],t=0,holding=false;
+const $=id=>document.getElementById(id);
+function msg(s){$('msg').textContent=s}
+function hud(){$('coins').textContent=coins;$('caught').textContent=caught;$('clock').textContent=Math.max(0,Math.round(night));$('rod').textContent=rod;$('combo').textContent=combo;$('best').textContent=best?best+'c':'—';
+ $('log').textContent='Collection: '+(Object.entries(collection).map(([k,v])=>k+' ×'+v).join(' · ')||'—')}
+function pickFish(depth){let tot=0;const w=SPECIES.map(s=>{let v=s[3]*(depth>0.75&&s[2]>50?2.2:1)*(rod>1&&s[2]>100?1.6:1);tot+=v;return v});
+ let r=Math.random()*tot;for(let i=0;i<SPECIES.length;i++){r-=w[i];if(r<=0)return SPECIES[i]}return SPECIES[0]}
+function cast(){state='wait';bob={x:330+power*5.2,y:352+Math.sin(power/9)*14};biteAt=t+90+Math.random()*220;ripples.push({x:bob.x,y:bob.y,r:4});
+ msg(power>82?'A mighty cast into the deep! Something big may lurk…':'The bobber lands with a soft plip. Wait for a bite…');$('btn').textContent='⏳ WAIT…'}
+function hook(){perfect=(t-biteAt)<16;fish=pickFish(power/100);state='reel';tension=45;progress=8;
+ msg((perfect?'⚡ PERFECT HOOK! +50% coins. ':'')+'HOOKED: '+fish[1]+' '+fish[0]+'! Tap SPACE to reel — keep tension in the green!');$('btn').textContent='🎣 REEL!'}
+function land(){state='aim';power=0;caught++;combo++;const gain=Math.round(fish[2]*(perfect?1.5:1)*(1+Math.min(combo-1,5)*0.1));coins+=gain;best=Math.max(best,gain);collection[fish[0]]=(collection[fish[0]]||0)+1;
+ msg('Landed '+fish[1]+' '+fish[0]+'! +'+fish[2]+' coins.'+(coins>=120&&rod===1?' Rod upgraded to Lv2 — rare fish bite more!':''));
+ if(coins>=120)rod=2;$('btn').textContent='🎣 CAST';hud()}
+function lose(why){state='aim';power=0;combo=0;perfect=false;hud();msg(why);$('btn').textContent='🎣 CAST'}
+function press(){if(night<=0){night=100;coins=0;caught=0;collection={};rod=1;msg('A new night falls. Hold SPACE to cast!');hud();return}
+ if(state==='aim')holding=true;
+ else if(state==='wait'){if(t>=biteAt&&t<biteAt+55)hook();else lose('Too soon — you scared it off! Cast again.')}
+ else if(state==='reel'){tension+=9+fish[2]/60;progress+=4.5+rod}}
+function release(){if(state==='aim'&&holding){holding=false;cast()}}
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();press()}});
+addEventListener('keyup',e=>{if(e.code==='Space')release()});
+$('btn').onmousedown=press;$('btn').onmouseup=release;$('btn').ontouchstart=e=>{e.preventDefault();press()};$('btn').ontouchend=e=>{e.preventDefault();release()};
+function draw(){t++;const g=x.createLinearGradient(0,0,0,520);g.addColorStop(0,'#0a1a3a');g.addColorStop(.55,'#274b7a');g.addColorStop(.56,'#123a5e');g.addColorStop(1,'#081c33');
+ x.fillStyle=g;x.fillRect(0,0,900,520);
+ x.fillStyle='#f7e7b0';x.beginPath();x.arc(770,78,38,0,7);x.fill();x.fillStyle='rgba(247,231,176,.25)';x.beginPath();x.arc(770,78,58,0,7);x.fill();
+ x.fillStyle='#fff';for(let i=0;i<70;i++){x.globalAlpha=.4+.6*Math.abs(Math.sin(t/40+i));x.fillRect((i*137)%900,(i*53)%240,2,2)}x.globalAlpha=1;
+ x.fillStyle='#0d2440';x.beginPath();x.moveTo(0,292);for(let i=0;i<=9;i++)x.lineTo(i*100,262+((i*37)%36));x.lineTo(900,292);x.fill();
+ x.strokeStyle='rgba(180,215,255,.35)';for(let i=0;i<26;i++){const y=310+i*8;x.beginPath();x.moveTo((i*83+t)%900,y);x.lineTo((i*83+t)%900+46,y);x.stroke()}
+ x.fillStyle='rgba(247,231,176,.35)';for(let i=0;i<16;i++)x.fillRect(748+Math.sin(t/9+i)*14,300+i*13,44-(i%4)*7,3);
+ // dock + fisherman
+ x.fillStyle='#5a3d22';x.fillRect(40,368,250,16);for(let i=0;i<4;i++)x.fillRect(58+i*66,384,14,86);
+ x.fillStyle='#2b1c10';x.fillRect(40,360,250,9);
+ x.fillStyle='#101828';x.beginPath();x.arc(205,292,17,0,7);x.fill();x.fillRect(188,306,34,58);x.fillRect(188,360,13,34);x.fillRect(211,360,13,34);
+ x.fillStyle='#ffd98a';x.fillRect(180,276,52,7); // hat brim
+ x.strokeStyle='#101828';x.lineWidth=9;x.beginPath();x.moveTo(216,318);x.lineTo(258,296);x.stroke();
+ const tipX=258+Math.cos(-.7+ (state==='aim'?power/220:0))*150,tipY=296+Math.sin(-.7+(state==='aim'?power/220:0))*150;
+ x.strokeStyle='#8a5a2b';x.lineWidth=4;x.beginPath();x.moveTo(240,306);x.lineTo(tipX,tipY);x.stroke();
+ x.fillStyle='#ffb84d';x.beginPath();x.arc(120,338,10,0,7);x.fill();x.fillStyle='rgba(255,184,77,.3)';x.beginPath();x.arc(120,338,26,0,7);x.fill();
+ if(state!=='aim'){x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=1.5;x.beginPath();x.moveTo(tipX,tipY);
+   x.quadraticCurveTo((tipX+bob.x)/2,Math.min(tipY,bob.y)-24,bob.x,bob.y);x.stroke();
+  const dip=(state==='wait'&&t>=biteAt&&t<biteAt+55)?7:Math.sin(t/8)*2.5;
+  x.fillStyle='#e33';x.beginPath();x.arc(bob.x,bob.y+dip,8,Math.PI,0);x.fill();x.fillStyle='#fff';x.beginPath();x.arc(bob.x,bob.y+dip,8,0,Math.PI);x.fill();
+  if(state==='wait'&&t>=biteAt&&t<biteAt+55){x.fillStyle='#ffd98a';x.font='bold 44px Georgia';x.fillText('!',bob.x-6,bob.y-30)}
+  if(state==='reel'){const fx=bob.x-Math.sin(t/5)*22,fy=bob.y+16+Math.cos(t/4)*8;x.font='40px serif';x.fillText(fish[1],fx-20,fy+14)}}
+ ripples=ripples.filter(r=>r.r<70);for(const r of ripples){r.r+=1.1;x.strokeStyle='rgba(190,225,255,'+(1-r.r/70)+')';x.beginPath();x.ellipse(r.x,r.y,r.r,r.r/3.4,0,0,7);x.stroke()}
+ if(state==='aim'){x.fillStyle='rgba(0,0,0,.45)';x.fillRect(330,452,320,22);x.fillStyle=power>82?'#ffcf4d':'#57c785';x.fillRect(333,455,power*3.14,16);
+  x.fillStyle='#fff';x.font='15px Georgia';x.fillText('CAST POWER — deep water = rarer fish',352,446)}
+ if(state==='reel'){x.fillStyle='rgba(0,0,0,.45)';x.fillRect(290,438,360,20);x.fillStyle='#57c785';x.fillRect(290+360*.35,438,360*.4,20);
+  x.fillStyle='#ff5a5a';x.fillRect(290+tension*3.6-3,434,6,28);x.fillStyle='#fff';x.font='15px Georgia';x.fillText('TENSION — keep the needle in the green!',330,430);
+  x.fillStyle='rgba(0,0,0,.45)';x.fillRect(290,470,360,16);x.fillStyle='#ffd98a';x.fillRect(293,473,progress*3.54,10);
+  x.fillStyle='#fff';x.fillText('REEL PROGRESS',420,464)}
+ if(night<=0){x.fillStyle='rgba(4,10,24,.72)';x.fillRect(0,0,900,520);x.fillStyle='#ffd98a';x.font='bold 46px Georgia';x.textAlign='center';
+  x.fillText('🌅 DAWN BREAKS',450,220);x.fillStyle='#fff';x.font='24px Georgia';
+  x.fillText('Caught '+caught+' fish · earned '+coins+' coins',450,268);x.fillText('Press SPACE for another night',450,312);x.textAlign='left'}
+ requestAnimationFrame(draw)}
+setInterval(()=>{if(night>0){night-=0.09;hud()}
+ if(state==='aim'&&holding){power+=dir*2.4;if(power>=100){power=100;dir=-1}if(power<=0){power=0;dir=1}}
+ if(state==='wait'&&t>biteAt+55)lose('It nibbled and left… cast again.');
+ if(state==='reel'){tension-=0.55+fish[2]/220;progress-=0.12;
+  if(tension>=100)lose('💥 The line snapped! The '+fish[0]+' escapes…');
+  else if(tension<=4)lose('The line went slack — it slipped the hook…');
+  else if(progress>=100)land()}},50);
+hud();draw();
+</script></body></html>
